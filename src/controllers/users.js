@@ -1,5 +1,12 @@
 import mongoose from 'mongoose';
-import { getAllUsers, getUserById, updateUserById, deleteUserById } from '../models/users.js';
+import { getPaginatedUsers, getUserById, updateUserById, deleteUserById } from '../models/users.js';
+
+const parsePositiveInteger = (value, defaultValue) => {
+  if (value === undefined) return defaultValue;
+  if (typeof value !== 'string' || !/^[1-9]\d*$/.test(value)) return null;
+  const parsed = Number(value);
+  return Number.isSafeInteger(parsed) ? parsed : null;
+};
 
 const isValidId = (id) => mongoose.isValidObjectId(id);
 
@@ -8,10 +15,18 @@ export const userAdminPage = (req, res) => {
 };
 
 export const getUsers = async (req, res) => {
+  const page = parsePositiveInteger(req.query.page, 1);
+  const limit = parsePositiveInteger(req.query.limit, 10);
+  if (page === null) {
+    return res.status(400).json({ errors: [{ field: 'page', message: 'page must be a positive integer.' }] });
+  }
+  if (limit === null || limit > 50) {
+    return res.status(400).json({ errors: [{ field: 'limit', message: 'limit must be an integer between 1 and 50.' }] });
+  }
+
   try {
-    const users = req.user.role === 'admin'
-      ? await getAllUsers()
-      : [await getUserById(req.user.id)].filter(Boolean);
+    const filter = req.user.role === 'admin' ? {} : { _id: req.user.id };
+    const { users, totalItems } = await getPaginatedUsers({ filter, page, limit });
     return res.status(200).json({
       users: users.map((user) => ({
         id: user._id,
@@ -19,7 +34,15 @@ export const getUsers = async (req, res) => {
         username: user.username,
         email: user.email,
         role: user.role?.name
-      }))
+      })),
+      pagination: {
+        page,
+        limit,
+        totalItems,
+        totalPages: Math.ceil(totalItems / limit),
+        hasNextPage: page * limit < totalItems,
+        hasPreviousPage: page > 1
+      }
     });
   } catch (error) {
     console.error('Error fetching users:', error);
