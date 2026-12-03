@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import Role from '../models/schemas/roles.js';
 import { getPaginatedUsers, getUserById, updateUserById, deleteUserById } from '../models/users.js';
 
 const parsePositiveInteger = (value, defaultValue) => {
@@ -24,8 +25,40 @@ export const getUsers = async (req, res) => {
     return res.status(400).json({ errors: [{ field: 'limit', message: 'limit must be an integer between 1 and 50.' }] });
   }
 
+  let searchText;
+  if (req.query.q !== undefined) {
+    if (typeof req.query.q !== 'string') {
+      return res.status(400).json({ errors: [{ field: 'q', message: 'q must be a single string.' }] });
+    }
+    searchText = req.query.q.trim();
+    if (!searchText || searchText.length > 100) {
+      return res.status(400).json({ errors: [{ field: 'q', message: 'q must contain between 1 and 100 characters.' }] });
+    }
+  }
+
+  let roleName;
+  if (req.query.role !== undefined) {
+    if (typeof req.query.role !== 'string' || !['admin', 'customer'].includes(req.query.role)) {
+      return res.status(400).json({ errors: [{ field: 'role', message: 'role must be admin or customer.' }] });
+    }
+    roleName = req.query.role;
+  }
+
   try {
     const filter = req.user.role === 'admin' ? {} : { _id: req.user.id };
+    if (roleName) {
+      const role = await Role.findOne({ name: roleName });
+      if (!role) {
+        return res.status(400).json({ errors: [{ field: 'role', message: 'role is not configured.' }] });
+      }
+      filter.role = role._id;
+    }
+    if (searchText) {
+      const escapedSearchText = searchText.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      filter.$or = ['displayName', 'username', 'email'].map((field) => ({
+        [field]: { $regex: escapedSearchText, $options: 'i' }
+      }));
+    }
     const { users, totalItems } = await getPaginatedUsers({ filter, page, limit });
     return res.status(200).json({
       users: users.map((user) => ({
@@ -35,6 +68,10 @@ export const getUsers = async (req, res) => {
         email: user.email,
         role: user.role?.name
       })),
+      query: {
+        q: searchText || null,
+        role: roleName || null
+      },
       pagination: {
         page,
         limit,

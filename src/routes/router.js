@@ -49,9 +49,20 @@ router.get('/admin/users', requirePageLogin, userAdminPage);
  *           minimum: 1
  *           maximum: 50
  *           default: 10
+ *       - in: query
+ *         name: role
+ *         schema:
+ *           type: string
+ *           enum: [admin, customer]
+ *       - in: query
+ *         name: q
+ *         description: Case-insensitive partial match against display name, username, or email.
+ *         schema:
+ *           type: string
+ *           maxLength: 100
  *     responses:
  *       200:
- *         description: Users and pagination metadata.
+ *         description: Matching users, applied filters, and pagination metadata.
  *       400:
  *         description: Invalid pagination parameters.
  *       401:
