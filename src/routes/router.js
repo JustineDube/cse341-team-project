@@ -30,6 +30,33 @@ router.get('/admin', requirePageRole('admin'), (req, res) => {
     res.render('admin/dashboard', { title: 'Admin Dashboard' });
 });
 router.get('/admin/users', requirePageLogin, userAdminPage);
+/**
+ * @swagger
+ * /api/users:
+ *   get:
+ *     summary: List visible users with pagination
+ *     parameters:
+ *       - in: query
+ *         name: page
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           default: 1
+ *       - in: query
+ *         name: limit
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           maximum: 50
+ *           default: 10
+ *     responses:
+ *       200:
+ *         description: Users and pagination metadata.
+ *       400:
+ *         description: Invalid pagination parameters.
+ *       401:
+ *         description: Authentication required.
+ */
 router.get('/api/users', requireApiLogin, getUsers);
 router.put('/api/users/:id', requireApiLogin, updateUser);
 router.delete('/api/users/:id', requireApiLogin, deleteUser);

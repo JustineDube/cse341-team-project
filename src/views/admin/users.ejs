@@ -1,7 +1,12 @@
 <%- include('../../partials/header') %>
 <h1>User Administration</h1>
-<p id="user-message"></p>
+<p id="user-message" role="status">Loading users...</p>
 <div id="user-list"></div>
+<nav aria-label="User list pages">
+    <button id="users-previous" type="button" disabled>Previous</button>
+    <span id="users-page-status" aria-live="polite"></span>
+    <button id="users-next" type="button" disabled>Next</button>
+</nav>
 <template id="user-card-template">
     <article class="user-card" data-user-id="">
         <h2 class="user-name"></h2>

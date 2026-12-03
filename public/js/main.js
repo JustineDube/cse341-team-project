@@ -94,7 +94,12 @@ const hookUserAdmin = async () => {
     const messageEl = document.getElementById('user-message');
     const cardTemplate = document.getElementById('user-card-template');
     const editTemplate = document.getElementById('user-edit-template');
+    const previousButton = document.getElementById('users-previous');
+    const nextButton = document.getElementById('users-next');
+    const pageStatus = document.getElementById('users-page-status');
     let usersById = new Map();
+    let currentPage = 1;
+    let totalPages = 0;
 
     const renderUsers = () => {
         const fragment = document.createDocumentFragment();
@@ -112,11 +117,22 @@ const hookUserAdmin = async () => {
     };
 
     const loadUsers = async () => {
-        const response = await fetch('/api/users');
+        messageEl.textContent = 'Loading users...';
+        const response = await fetch(`/api/users?page=${currentPage}&limit=10`);
         if (!response.ok) throw new Error('Unable to load users.');
-        const { users } = await response.json();
-        usersById = new Map(users.map((user) => [user.id, user]));
+        const payload = await response.json();
+        if (!Array.isArray(payload.users) || !payload.pagination) {
+            throw new Error('User service returned an invalid response.');
+        }
+        usersById = new Map(payload.users.map((user) => [user.id, user]));
+        totalPages = payload.pagination.totalPages;
+        previousButton.disabled = !payload.pagination.hasPreviousPage;
+        nextButton.disabled = !payload.pagination.hasNextPage;
+        pageStatus.textContent = totalPages
+            ? `Page ${payload.pagination.page} of ${totalPages}`
+            : 'No pages';
         renderUsers();
+        messageEl.textContent = payload.pagination.totalItems ? '' : 'No users found.';
     };
 
     listEl.addEventListener('click', async (event) => {
@@ -145,9 +161,8 @@ const hookUserAdmin = async () => {
                     messageEl.textContent = 'Unable to update user.';
                     return;
                 }
-                const payload = await saveResponse.json();
-                usersById.set(payload.user.id, payload.user);
-                renderUsers();
+                await saveResponse.json();
+                await loadUsers();
                 messageEl.textContent = 'User updated.';
             });
             card.replaceWith(editor);
@@ -160,9 +175,29 @@ const hookUserAdmin = async () => {
                 messageEl.textContent = 'Unable to delete user.';
                 return;
             }
-            usersById.delete(user.id);
-            renderUsers();
+            if (usersById.size === 1 && currentPage > 1) currentPage -= 1;
+            await loadUsers();
             messageEl.textContent = 'User deleted.';
+        }
+    });
+
+    previousButton.addEventListener('click', async () => {
+        if (currentPage <= 1) return;
+        currentPage -= 1;
+        try {
+            await loadUsers();
+        } catch (error) {
+            messageEl.textContent = error.message;
+        }
+    });
+
+    nextButton.addEventListener('click', async () => {
+        if (currentPage >= totalPages) return;
+        currentPage += 1;
+        try {
+            await loadUsers();
+        } catch (error) {
+            messageEl.textContent = error.message;
         }
     });
 
