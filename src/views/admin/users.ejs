@@ -1,6 +1,19 @@
 <%- include('../../partials/header') %>
 <h1>User Administration</h1>
 <p id="user-message" role="status">Loading users...</p>
+<form id="user-filter-form">
+    <label for="user-search">Search name, username, or email</label>
+    <input id="user-search" name="q" type="search" maxlength="100">
+    <% if (user.role === 'admin') { %>
+        <label for="user-role-filter">Role</label>
+        <select id="user-role-filter" name="role">
+            <option value="">All roles</option>
+            <option value="customer">Customer</option>
+            <option value="admin">Admin</option>
+        </select>
+    <% } %>
+    <button type="submit">Search</button>
+</form>
 <div id="user-list"></div>
 <nav aria-label="User list pages">
     <button id="users-previous" type="button" disabled>Previous</button>

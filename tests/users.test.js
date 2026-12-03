@@ -59,6 +59,10 @@ describe('Protected user admin', () => {
       hasNextPage: false,
       hasPreviousPage: false
     });
+    const otherRole = await agent.get('/api/users?role=admin');
+    expect(otherRole.status).toBe(200);
+    expect(otherRole.body.users).toEqual([]);
+    expect(otherRole.body.pagination.totalItems).toBe(0);
   });
 
   test('returns users in pages of ten sorted by username', async () => {
@@ -109,5 +113,67 @@ describe('Protected user admin', () => {
     expect(invalidLimit.status).toBe(400);
     expect(invalidLimit.body.errors[0].field).toBe('limit');
     expect(nonIntegerPage.status).toBe(400);
+  });
+
+  test('filters by role and searches user name, username, or email', async () => {
+    const agent = await createAdminAgent();
+    const customerRole = await Role.findOne({ name: 'customer' });
+    await User.create({
+      displayName: 'Cherry Blossom',
+      username: 'sakura-rider',
+      email: 'sakura@example.com',
+      passwordHash: 'not-used-in-this-test',
+      role: customerRole._id
+    });
+    await User.create({
+      displayName: 'Coastal Guest',
+      username: 'coastal-guest',
+      email: 'guest@coast.example',
+      passwordHash: 'not-used-in-this-test',
+      role: customerRole._id
+    });
+
+    const response = await agent.get('/api/users?q=SAKURA&role=customer');
+
+    expect(response.status).toBe(200);
+    expect(response.body.users).toHaveLength(1);
+    expect(response.body.users[0]).toMatchObject({
+      displayName: 'Cherry Blossom',
+      username: 'sakura-rider',
+      role: 'customer'
+    });
+    expect(response.body.query).toEqual({ q: 'SAKURA', role: 'customer' });
+    expect(response.body.pagination.totalItems).toBe(1);
+
+    const nameSearch = await agent.get('/api/users?q=Cherry');
+    const emailSearch = await agent.get('/api/users?q=guest%40coast.example');
+    const literalRegexSearch = await agent.get('/api/users?q=%5B');
+    expect(nameSearch.body.users[0].displayName).toBe('Cherry Blossom');
+    expect(emailSearch.body.users[0].email).toBe('guest@coast.example');
+    expect(literalRegexSearch.status).toBe(200);
+    expect(literalRegexSearch.body.users).toEqual([]);
+  });
+
+  test('returns an empty result for a valid search with no matches', async () => {
+    const agent = await createAdminAgent();
+    const response = await agent.get('/api/users?q=no-matching-user');
+
+    expect(response.status).toBe(200);
+    expect(response.body.users).toEqual([]);
+    expect(response.body.pagination).toMatchObject({ totalItems: 0, totalPages: 0 });
+  });
+
+  test('rejects unsupported roles and invalid search terms', async () => {
+    const agent = await createAdminAgent();
+    const unsupportedRole = await agent.get('/api/users?role=superuser');
+    const blankSearch = await agent.get('/api/users?q=%20%20');
+    const longSearch = await agent.get(`/api/users?q=${'a'.repeat(101)}`);
+    const repeatedSearch = await agent.get('/api/users?q=admin&q=customer');
+
+    expect(unsupportedRole.status).toBe(400);
+    expect(unsupportedRole.body.errors[0].field).toBe('role');
+    expect(blankSearch.status).toBe(400);
+    expect(longSearch.status).toBe(400);
+    expect(repeatedSearch.status).toBe(400);
   });
 });

@@ -97,9 +97,14 @@ const hookUserAdmin = async () => {
     const previousButton = document.getElementById('users-previous');
     const nextButton = document.getElementById('users-next');
     const pageStatus = document.getElementById('users-page-status');
+    const filterForm = document.getElementById('user-filter-form');
+    const searchInput = document.getElementById('user-search');
+    const roleFilter = document.getElementById('user-role-filter');
     let usersById = new Map();
     let currentPage = 1;
     let totalPages = 0;
+    let activeQuery = '';
+    let activeRole = '';
 
     const renderUsers = () => {
         const fragment = document.createDocumentFragment();
@@ -118,7 +123,10 @@ const hookUserAdmin = async () => {
 
     const loadUsers = async () => {
         messageEl.textContent = 'Loading users...';
-        const response = await fetch(`/api/users?page=${currentPage}&limit=10`);
+        const parameters = new URLSearchParams({ page: String(currentPage), limit: '10' });
+        if (activeQuery) parameters.set('q', activeQuery);
+        if (activeRole) parameters.set('role', activeRole);
+        const response = await fetch(`/api/users?${parameters.toString()}`);
         if (!response.ok) throw new Error('Unable to load users.');
         const payload = await response.json();
         if (!Array.isArray(payload.users) || !payload.pagination) {
@@ -134,6 +142,18 @@ const hookUserAdmin = async () => {
         renderUsers();
         messageEl.textContent = payload.pagination.totalItems ? '' : 'No users found.';
     };
+
+    filterForm.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        activeQuery = searchInput.value.trim();
+        activeRole = roleFilter ? roleFilter.value : '';
+        currentPage = 1;
+        try {
+            await loadUsers();
+        } catch (error) {
+            messageEl.textContent = error.message;
+        }
+    });
 
     listEl.addEventListener('click', async (event) => {
         const button = event.target.closest('button[data-action]');
