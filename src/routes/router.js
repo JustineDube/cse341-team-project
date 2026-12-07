@@ -6,6 +6,7 @@ import { registerPage, loginPage, register, login, logout } from '../controllers
 import { requirePageLogin, requirePageRole } from '../middleware/auth.js';
 import { requireApiLogin } from '../middleware/auth.js';
 import { userAdminPage, getUsers, updateUser, deleteUser } from '../controllers/users.js';
+import { getTrips, getTripById } from '../controllers/trips.js';
 
 const router = Router();
 
@@ -71,6 +72,10 @@ router.get('/admin/users', requirePageLogin, userAdminPage);
 router.get('/api/users', requireApiLogin, getUsers);
 router.put('/api/users/:id', requireApiLogin, updateUser);
 router.delete('/api/users/:id', requireApiLogin, deleteUser);
+
+// Trips API
+router.get('/api/trips', getTrips);
+router.get('/api/trips/:id', getTripById);
 
 // Trains API
 router.get('/api/trains', trainsApi);
