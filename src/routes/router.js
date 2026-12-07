@@ -5,8 +5,9 @@ import { homePage, aboutPage, testErrorPage } from './index.js';
 import { registerPage, loginPage, register, login, logout } from '../controllers/auth.js';
 import { requirePageLogin, requirePageRole } from '../middleware/auth.js';
 import { requireApiLogin } from '../middleware/auth.js';
+import { requireApiRole } from '../middleware/auth.js';
 import { userAdminPage, getUsers, updateUser, deleteUser } from '../controllers/users.js';
-import { getTrips, getTripById } from '../controllers/trips.js';
+import { getTrips, getTripById, createTrip, updateTrip, deleteTrip } from '../controllers/trips.js';
 
 const router = Router();
 
@@ -76,6 +77,9 @@ router.delete('/api/users/:id', requireApiLogin, deleteUser);
 // Trips API
 router.get('/api/trips', getTrips);
 router.get('/api/trips/:id', getTripById);
+router.post('/api/trips', requireApiRole('admin'), createTrip);
+router.put('/api/trips/:id', requireApiRole('admin'), updateTrip);
+router.delete('/api/trips/:id', requireApiRole('admin'), deleteTrip);
 
 // Trains API
 router.get('/api/trains', trainsApi);
